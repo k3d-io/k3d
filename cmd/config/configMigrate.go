@@ -30,6 +30,8 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/k3d-io/k3d/v5/pkg/config"
+	configtypes "github.com/k3d-io/k3d/v5/pkg/config/types"
+	"github.com/k3d-io/k3d/v5/pkg/config/v1alpha5"
 	l "github.com/k3d-io/k3d/v5/pkg/logger"
 )
 
@@ -83,7 +85,7 @@ func NewCmdConfigMigrate() *cobra.Command {
 				}
 			}
 
-			yamlout, err := yaml.Marshal(cfg)
+			yamlout, err := marshalMigratedConfig(cfg, cfgViper)
 			if err != nil {
 				l.Log().Fatalln(err)
 			}
@@ -107,4 +109,33 @@ func NewCmdConfigMigrate() *cobra.Command {
 	}
 
 	return cmd
+}
+
+func marshalMigratedConfig(cfg configtypes.Config, source *viper.Viper) ([]byte, error) {
+	simple, ok := cfg.(v1alpha5.SimpleConfig)
+	if !ok {
+		return yaml.Marshal(cfg)
+	}
+
+	// The config type omits false booleans, but for these options an omitted
+	// value defaults to true. Keep options that were explicitly set in the input.
+	kubeconfig := make(map[string]bool)
+	if source.IsSet("options.kubeconfig.updateDefaultKubeconfig") {
+		kubeconfig["updateDefaultKubeconfig"] = simple.Options.KubeconfigOptions.UpdateDefaultKubeconfig
+	}
+	if source.IsSet("options.kubeconfig.switchCurrentContext") {
+		kubeconfig["switchCurrentContext"] = simple.Options.KubeconfigOptions.SwitchCurrentContext
+	}
+
+	type migrationOptions struct {
+		v1alpha5.SimpleConfigOptions
+		Kubeconfig map[string]bool `json:"kubeconfig"`
+	}
+	return yaml.Marshal(struct {
+		v1alpha5.SimpleConfig
+		Options migrationOptions `json:"options"`
+	}{
+		SimpleConfig: simple,
+		Options:      migrationOptions{SimpleConfigOptions: simple.Options, Kubeconfig: kubeconfig},
+	})
 }
