@@ -53,12 +53,13 @@ var equalHostIPs = map[string]interface{}{
 }
 
 func IsPortBindingEqual(a, b nat.PortBinding) bool {
-	if a.HostPort == b.HostPort {
-		if _, ok := equalHostIPs[a.HostIP]; ok {
-			if _, ok := equalHostIPs[b.HostIP]; ok {
-				return true
-			}
-		}
+	if a.HostPort != b.HostPort {
+		return false
 	}
-	return false
+	if a.HostIP == b.HostIP {
+		return true
+	}
+	_, aOk := equalHostIPs[a.HostIP]
+	_, bOk := equalHostIPs[b.HostIP]
+	return aOk && bOk
 }
