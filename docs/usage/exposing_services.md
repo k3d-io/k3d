@@ -29,6 +29,8 @@ Therefore, we have to create the cluster in a way, that the internal port 80 (wh
 
     `#!bash kubectl create service clusterip nginx --tcp=80:80`
 
+    For an application listening on port `8080`, use `--tcp=80:8080` when creating its Service: the first port (`80`) is the Service port and the second (`8080`) is the application's target port. Keep the Ingress backend's service port at `80` and the k3d mapping at `8081:80@loadbalancer`; the mapping still routes to the ingress controller, not directly to the application.
+
 5. Create an ingress object for it by copying the following manifest to a file and applying with `#!bash kubectl apply -f thatfile.yaml`
   
   **Note**: `k3s` deploys [`traefik`](https://github.com/containous/traefik) as the default ingress controller
