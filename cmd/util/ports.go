@@ -34,7 +34,7 @@ import (
 	"github.com/k3d-io/k3d/v5/pkg/util"
 )
 
-var apiPortRegexp = regexp.MustCompile(`^(?P<hostref>(?P<hostip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})|(?P<hostname>\S+):)?(?P<port>(\d{1,5}|random))$`)
+var apiPortRegexp = regexp.MustCompile(`^(?P<hostref>(?:(?P<hostip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})|(?P<hostname>\S+)):)?(?P<port>(\d{1,5}|random))$`)
 
 // ParsePortExposureSpec parses/validates a string to create an exposePort struct from it
 func ParsePortExposureSpec(exposedPortSpec, internalPort string, enforcePortMatch bool) (*k3d.ExposureOpts, error) {
