@@ -60,6 +60,43 @@ Therefore, we have to create the cluster in a way, that the internal port 80 (wh
 
     `#!bash curl localhost:8081/`
 
+### Without the k3d load balancer
+
+The k3d load balancer is recommended. If you intentionally run a single-server
+cluster without it, add `:direct` to the server node filter. Without this suffix,
+k3d attempts to proxy the port through the disabled load balancer.
+
+```bash
+k3d cluster create --no-lb --api-port 127.0.0.1:6550 \
+  --port '127.0.0.1:8081:80@server:0:direct'
+```
+
+The equivalent [config file](configfile.md) settings are:
+
+```yaml
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: k3s-default
+servers: 1
+kubeAPI:
+  host: '127.0.0.1'
+  hostIP: '127.0.0.1'
+  hostPort: '6550'
+ports:
+  - port: '127.0.0.1:8081:80'
+    nodeFilters:
+      - server:0:direct
+options:
+  k3d:
+    disableLoadbalancer: true
+```
+
+This publishes `127.0.0.1:8081` on the host to port `80` on `server:0`. It does
+not create a Kubernetes Service or start a listener in the node. The
+`--no-lb` flag disables k3d's load balancer, not the in-cluster ingress
+controller from the example above.
+
 ## 2. via NodePort
 
 1. Create a cluster, mapping the port `30080` from `agent-0` to `localhost:8082`
