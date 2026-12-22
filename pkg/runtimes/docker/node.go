@@ -411,11 +411,30 @@ func executeInNode(ctx context.Context, node *k3d.Node, cmd []string, stdin io.R
 			if err != nil {
 				l.Log().Errorf("Failed to copy read stream. %v", err)
 			}
+			// Signal EOF to commands which wait for the whole input stream.
+			if err := execConnection.CloseWrite(); err != nil {
+				l.Log().Errorf("Failed to close exec stdin. %v", err)
+			}
 			err = stdin.Close()
 			if err != nil {
 				l.Log().Errorf("Failed to close stdin stream. %v", err)
 			}
 		}()
+	}
+
+	// An attach is acknowledged before Docker necessarily starts the exec.
+	// Both an unstarted exec and a successful one inspect as not running
+	// with exit code zero. Output (or EOF for silent commands) means the
+	// process has actually run. Peek preserves the bytes for the log reader.
+	stop := context.AfterFunc(ctx, execConnection.Close)
+	_, peekErr := execConnection.Reader.Peek(1)
+	stop()
+	if peekErr != nil && !errors.Is(peekErr, io.EOF) {
+		execConnection.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("waiting for exec process in node '%s': %w", node.Name, peekErr)
 	}
 
 	for {
