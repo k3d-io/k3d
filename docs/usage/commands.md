@@ -83,7 +83,7 @@ k3d
       --no-headers  # do not print headers (default: false)
   registry
     create REGISTRYNAME
-      -i, --image  # specify image used for the registry (string, default: "docker.io/library/registry:2")
+      -i, --image  # specify image used for the registry (string, default: "docker.io/library/registry:3")
       -p, --port  # select host port to map to (format: '[HOST:]HOSTPORT', default: 'random')
     delete REGISTRYNAME
       -a, --all  # delete all existing registries (default: false)

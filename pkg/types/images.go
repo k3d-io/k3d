@@ -43,7 +43,7 @@ const DefaultToolsImageRepo = "ghcr.io/k3d-io/k3d-tools"
 const DefaultRegistryImageRepo = "docker.io/library/registry"
 
 // DefaultRegistryImageTag defines the default image tag used for the k3d-managed registry
-const DefaultRegistryImageTag = "2"
+const DefaultRegistryImageTag = "3"
 
 func GetLoadbalancerImage() string {
 	if img := os.Getenv(K3dEnvImageLoadbalancer); img != "" {

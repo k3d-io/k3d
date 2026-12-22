@@ -300,7 +300,7 @@
               "examples": [
                 "myregistry/registry:2"
               ],
-              "default": "docker.io/library/registry:2"
+              "default": "docker.io/library/registry:3"
             },
             "proxy": {
               "type": "object",
