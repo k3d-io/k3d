@@ -56,6 +56,29 @@ func TestTransformSimpleConfigToClusterConfig(t *testing.T) {
 	t.Logf("\n===== Resulting Cluster Config =====\n%+v\n===============\n", clusterCfg)
 }
 
+func TestTransformRegistryCreateImage(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		image string
+		want  string
+	}{
+		{name: "default", want: "docker.io/library/registry:3"},
+		{name: "explicit v2", image: "myregistry/registry:2", want: "myregistry/registry:2"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := conf.SimpleConfig{Servers: 1}
+			cfg.Name = "test"
+			cfg.Registries.Create = &conf.SimpleConfigRegistryCreateConfig{Name: "myregistry", Image: tt.image}
+
+			cluster, err := TransformSimpleToClusterConfig(context.Background(), runtimes.Docker, cfg, "")
+			require.NoError(t, err)
+			registry := cluster.ClusterCreateOpts.Registries.Create
+			require.NotNil(t, registry)
+			assert.Equal(t, tt.want, registry.Image)
+		})
+	}
+}
+
 func TestTransformEmptyRegistryCreateIsNil(t *testing.T) {
 	// Simulate a config that has registries.use but no registries.create.
 	// Viper unmarshaling can produce a non-nil but zero-value Create pointer
