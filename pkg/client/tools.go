@@ -152,7 +152,7 @@ func importWithToolsNode(ctx context.Context, runtime runtimes.Runtime, cluster 
 	// remove tarball
 	if !opts.KeepTar && len(importTarNames) > 0 {
 		l.Log().Infoln("Removing the tarball(s) from image volume...")
-		if err := runtime.ExecInNode(ctx, toolsNode, []string{"rm", "-f", strings.Join(importTarNames, " ")}); err != nil {
+		if err := runtime.ExecInNode(ctx, toolsNode, append([]string{"rm", "-f"}, importTarNames...)); err != nil {
 			l.Log().Errorf("failed to delete one or more tarballs from '%+v': %v", importTarNames, err)
 		}
 	}
