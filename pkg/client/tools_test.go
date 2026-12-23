@@ -30,6 +30,9 @@ import (
 	"testing"
 
 	"github.com/go-test/deep"
+
+	"github.com/k3d-io/k3d/v5/pkg/runtimes"
+	k3d "github.com/k3d-io/k3d/v5/pkg/types"
 )
 
 func Test_findRuntimeImage(T *testing.T) {
@@ -351,6 +354,64 @@ func Test_tarExtension(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			if got := tarExtension(path); got != want {
 				t.Errorf("tarExtension(%q) = %q, want %q", path, got, want)
+			}
+		})
+	}
+}
+
+// fakeTarballRuntime provides a running tools node and records the tarballs copied to it and the rm commands run in it
+type fakeTarballRuntime struct {
+	runtimes.Runtime
+	copied []string
+	rmCmds [][]string
+}
+
+func (f *fakeTarballRuntime) GetNode(_ context.Context, node *k3d.Node) (*k3d.Node, error) {
+	return &k3d.Node{Name: node.Name, State: k3d.NodeState{Running: true}}, nil
+}
+
+func (f *fakeTarballRuntime) CopyToNode(_ context.Context, _ string, dest string, _ *k3d.Node) error {
+	f.copied = append(f.copied, dest)
+	return nil
+}
+
+func (f *fakeTarballRuntime) ExecInNode(_ context.Context, _ *k3d.Node, cmd []string) error {
+	if cmd[0] == "rm" {
+		f.rmCmds = append(f.rmCmds, cmd)
+	}
+	return nil
+}
+
+func Test_importWithToolsNode_removesTarballs(t *testing.T) {
+	tests := map[string]struct {
+		tarballs []string
+		keepTar  bool
+	}{
+		"single tarball":    {tarballs: []string{"one.tar"}},
+		"multiple tarballs": {tarballs: []string{"one.tar", "two.tar"}},
+		"keep tarballs":     {tarballs: []string{"one.tar", "two.tar"}, keepTar: true},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			runtime := &fakeTarballRuntime{}
+			cluster := &k3d.Cluster{Name: "test", Nodes: []*k3d.Node{{Name: "server-0", Role: k3d.ServerRole}}}
+			opts := k3d.ImageImportOpts{KeepTar: tt.keepTar, KeepToolsNode: true}
+
+			if err := importWithToolsNode(context.Background(), runtime, cluster, nil, tt.tarballs, opts); err != nil {
+				t.Fatalf("got unexpected error: %v", err)
+			}
+			if len(runtime.copied) != len(tt.tarballs) {
+				t.Fatalf("expected %d copied tarballs, got %q", len(tt.tarballs), runtime.copied)
+			}
+
+			// every tarball has to be its own argument, as the command is not run in a shell
+			var want [][]string
+			if !tt.keepTar {
+				want = [][]string{append([]string{"rm", "-f"}, runtime.copied...)}
+			}
+			if diff := deep.Equal(runtime.rmCmds, want); diff != nil {
+				t.Errorf("unexpected rm commands %q, want %q", runtime.rmCmds, want)
 			}
 		})
 	}
