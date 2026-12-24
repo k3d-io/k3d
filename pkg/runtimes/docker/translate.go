@@ -279,10 +279,10 @@ func TranslateContainerDetailsToNode(containerDetails types.ContainerJSON) (*k3d
 	}
 
 	// memory limit
-	memoryStr := dockerunits.HumanSize(float64(containerDetails.HostConfig.Memory))
-	// no-limit is returned as 0B, filter this out
-	if memoryStr == "0B" {
-		memoryStr = ""
+	// in plain bytes, as this gets parsed again (with base 1024) when a new node is created based on this one
+	memoryStr := ""
+	if containerDetails.HostConfig.Memory > 0 { // 0 = no limit
+		memoryStr = strconv.FormatInt(containerDetails.HostConfig.Memory, 10)
 	}
 
 	// IP

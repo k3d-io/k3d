@@ -29,9 +29,11 @@ import (
 
 	"github.com/go-test/deep"
 
+	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/go-connections/nat"
+	dockerunits "github.com/docker/go-units"
 	k3d "github.com/k3d-io/k3d/v5/pkg/types"
 )
 
@@ -108,5 +110,48 @@ func TestTranslateNodeToContainer(t *testing.T) {
 
 	if diff := deep.Equal(actualRepresentation, expectedRepresentation); diff != nil {
 		t.Errorf("Actual representation\n%+v\ndoes not match expected representation\n%+v\nDiff:\n%+v", actualRepresentation, expectedRepresentation, diff)
+	}
+}
+
+func TestTranslateContainerDetailsToNodeMemory(t *testing.T) {
+	for _, limit := range []string{"", "1g", "1500m", "512m"} {
+		t.Run("limit="+limit, func(t *testing.T) {
+			var expected int64
+			if limit != "" {
+				var err error
+				if expected, err = dockerunits.RAMInBytes(limit); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			node, err := TranslateContainerDetailsToNode(types.ContainerJSON{
+				ContainerJSONBase: &types.ContainerJSONBase{
+					Name:       "/test",
+					State:      &types.ContainerState{},
+					HostConfig: &container.HostConfig{Resources: container.Resources{Memory: expected}},
+				},
+				Config:          &container.Config{Labels: k3d.DefaultRuntimeLabels},
+				NetworkSettings: &types.NetworkSettings{},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if expected == 0 {
+				if node.Memory != "" {
+					t.Fatalf("expected no memory limit, got %q", node.Memory)
+				}
+				return
+			}
+
+			// a node that is created based on this one parses the limit again
+			actual, err := dockerunits.RAMInBytes(node.Memory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if actual != expected {
+				t.Errorf("memory limit changed from %d to %d bytes (%q)", expected, actual, node.Memory)
+			}
+		})
 	}
 }
