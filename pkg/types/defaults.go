@@ -85,6 +85,9 @@ const DefaultAPIPort = "6443"
 // DefaultAPIHost defines the default host (IP) for the Kubernetes API
 const DefaultAPIHost = "0.0.0.0"
 
+// DefaultAPIConnectHost defines the default host (IP) clients use to connect to the Kubernetes API
+const DefaultAPIConnectHost = "127.0.0.1"
+
 // GetDefaultObjectName prefixes the passed name with the default prefix
 func GetDefaultObjectName(name string) string {
 	return fmt.Sprintf("%s-%s", DefaultObjectNamePrefix, name)

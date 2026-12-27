@@ -103,6 +103,13 @@ func KubeconfigGetWrite(ctx context.Context, runtime runtimes.Runtime, cluster *
 	return output, KubeconfigMerge(ctx, kubeconfig, existingKubeConfig, output, writeKubeConfigOptions.UpdateExisting, writeKubeConfigOptions.UpdateCurrentContext)
 }
 
+func kubeconfigHost(host string) string {
+	if host == k3d.DefaultAPIHost {
+		return k3d.DefaultAPIConnectHost
+	}
+	return host
+}
+
 // KubeconfigGet grabs the kubeconfig file from /output from a server node container,
 // modifies it by updating some fields with cluster-specific information
 // and returns a Config object for further processing
@@ -162,7 +169,7 @@ func KubeconfigGet(ctx context.Context, runtime runtimes.Runtime, cluster *k3d.C
 	}
 
 	// update the server URL
-	kc.Clusters["default"].Server = fmt.Sprintf("https://%s:%s", APIHost, APIPort)
+	kc.Clusters["default"].Server = fmt.Sprintf("https://%s:%s", kubeconfigHost(APIHost), APIPort)
 
 	// rename user from default to admin
 	newAuthInfoName := fmt.Sprintf("admin@%s-%s", k3d.DefaultObjectNamePrefix, cluster.Name)
