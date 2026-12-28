@@ -59,6 +59,7 @@ func NewCmdNodeEdit() *cobra.Command {
 	// add flags
 	cmd.Flags().StringArray("port-add", nil, "[EXPERIMENTAL] (serverlb only!) Map ports from the node container to the host (Format: `[HOST:][HOSTPORT:]CONTAINERPORT[/PROTOCOL][@NODEFILTER]`)\n - Example: `k3d node edit k3d-mycluster-serverlb --port-add 8080:80`")
 	cmd.Flags().StringArray("port-delete", nil, "[EXPERIMENTAL] (serverlb only!) Remove port mappings between a node and the host (Format: `[HOST:][HOSTPORT:]CONTAINERPORT[/PROTOCOL][@NODEFILTER]`)\n - Example: `k3d node edit k3d-mycluster-serverlb --port-delete 8080:80`")
+	cmd.MarkFlagsMutuallyExclusive("port-add", "port-delete")
 
 	// done
 	return cmd
@@ -84,18 +85,13 @@ func parseEditNodeCmd(cmd *cobra.Command, args []string) (*k3d.Node, *client.Nod
 	changeset := &client.NodeEditChangeset{}
 	changeset.Ports = make(map[nat.Port][]client.NodeEditPortBinding)
 
-	portsAdded := parsePortChangeFlag(cmd, changeset, "port-add", false)
-
-	portsDeleted := parsePortChangeFlag(cmd, changeset, "port-delete", true)
-
-	if portsAdded && portsDeleted {
-		l.Log().Fatalln("Cannot combine port addition and deletion")
-	}
+	parsePortChangeFlag(cmd, changeset, "port-add", false)
+	parsePortChangeFlag(cmd, changeset, "port-delete", true)
 
 	return existingNode, changeset
 }
 
-func parsePortChangeFlag(cmd *cobra.Command, changeset *client.NodeEditChangeset, flagName string, isRemoval bool) bool {
+func parsePortChangeFlag(cmd *cobra.Command, changeset *client.NodeEditChangeset, flagName string, isRemoval bool) {
 
 	portFlags, err := cmd.Flags().GetStringArray(flagName)
 	if err != nil {
@@ -114,5 +110,4 @@ func parsePortChangeFlag(cmd *cobra.Command, changeset *client.NodeEditChangeset
 		}
 	}
 
-	return len(portFlags) > 0
 }
