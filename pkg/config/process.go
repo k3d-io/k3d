@@ -24,7 +24,6 @@ package config
 
 import (
 	"os"
-	"strings"
 
 	conf "github.com/k3d-io/k3d/v5/pkg/config/v1alpha5"
 	l "github.com/k3d-io/k3d/v5/pkg/logger"
@@ -70,13 +69,18 @@ func ProcessClusterConfig(clusterConfig conf.ClusterConfig) (*conf.ClusterConfig
 
 	for _, node := range clusterConfig.Cluster.Nodes {
 		for vIndex, volume := range node.Volumes {
-			_, dest, err := runtimeutil.ReadVolumeMount(volume)
+			src, dest, err := runtimeutil.ReadVolumeMount(volume)
 			if err != nil {
 				return nil, err
 			}
 			if path, ok := k3s.K3sPathShortcuts[dest]; ok {
 				l.Log().Tracef("[node: %s] expanding volume shortcut %s to %s", node.Name, dest, path)
-				node.Volumes[vIndex] = strings.Replace(volume, dest, path, 1)
+				// only expand DEST: SRC may contain the shortcut name as well
+				destIndex := 0
+				if volume != dest {
+					destIndex = len(src) + 1
+				}
+				node.Volumes[vIndex] = volume[:destIndex] + path + volume[destIndex+len(dest):]
 			}
 		}
 	}
