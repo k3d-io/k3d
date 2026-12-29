@@ -135,7 +135,7 @@ func resolveHostnameFromInside(ctx context.Context, rtime runtimes.Runtime, node
 		}
 		return netip.Addr{}, fmt.Errorf("Failed to scan logs for host IP: Could not create scanner from logreader")
 	}
-	if scanner != nil && execErr != nil {
+	if execErr != nil {
 		l.Log().Debugln("Exec Process Failed, but we still got logs, so we're at least trying to get the IP from there...")
 		l.Log().Tracef("-> Exec Process Error was: %+v", execErr)
 	}

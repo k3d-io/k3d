@@ -62,9 +62,6 @@ func ImageImportIntoClusterMulti(ctx context.Context, runtime runtimes.Runtime, 
 
 	switch opts.Mode {
 	case k3d.ImportModeAutoDetect:
-		if err != nil {
-			return fmt.Errorf("failed to retrieve container runtime information: %w", err)
-		}
 		runtimeHost := runtime.GetHost()
 		if runtimeHost != "" && runtimeHost != "localhost" && runtimeHost != "127.0.0.1" {
 			l.Log().Infof("Auto-detected a remote docker daemon, using tools node for loading images")
