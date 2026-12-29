@@ -24,6 +24,7 @@ package config
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -31,6 +32,7 @@ import (
 
 	conf "github.com/k3d-io/k3d/v5/pkg/config/v1alpha5"
 	"github.com/k3d-io/k3d/v5/pkg/runtimes"
+	k3d "github.com/k3d-io/k3d/v5/pkg/types"
 	"github.com/k3d-io/k3d/v5/pkg/types/k3s"
 	"github.com/spf13/viper"
 	"gotest.tools/assert"
@@ -81,4 +83,51 @@ func TestProcessClusterConfig(t *testing.T) {
 
 	t.Logf("\n===== Resulting Cluster Config (host network) =====\n%+v\n===============\n", clusterCfg)
 	t.Logf("\n===== First Node in Resulting Cluster Config (host network) =====\n%+v\n===============\n", clusterCfg.Cluster.Nodes[0])
+}
+
+func TestProcessClusterConfigVolumeShortcuts(t *testing.T) {
+	tests := map[string]struct {
+		volume   string
+		expected string
+	}{
+		"plain source": {
+			volume:   "/tmp/data:k3s-storage",
+			expected: "/tmp/data:" + k3s.K3sPathStorage,
+		},
+		"source path contains the shortcut name": {
+			volume:   "/home/me/k3s-manifests:k3s-manifests",
+			expected: "/home/me/k3s-manifests:" + k3s.K3sPathManifests,
+		},
+		"named volume equals the shortcut name": {
+			volume:   "k3s-storage:k3s-storage",
+			expected: "k3s-storage:" + k3s.K3sPathStorage,
+		},
+		"with options": {
+			volume:   "k3d-k3s-storage:k3s-storage:rw",
+			expected: "k3d-k3s-storage:" + k3s.K3sPathStorage + ":rw",
+		},
+		"destination only": {
+			volume:   "k3s-storage",
+			expected: k3s.K3sPathStorage,
+		},
+		"no shortcut": {
+			volume:   "/home/me/k3s-storage:/data",
+			expected: "/home/me/k3s-storage:/data",
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && strings.Count(tt.volume, ":") > 1 {
+				t.Skip("on Windows, the first of three parts is taken as a drive letter")
+			}
+			clusterCfg, err := ProcessClusterConfig(conf.ClusterConfig{
+				Cluster: k3d.Cluster{
+					Nodes: []*k3d.Node{{Name: "test", Volumes: []string{tt.volume}}},
+				},
+			})
+			require.NoError(t, err)
+			require.Equal(t, []string{tt.expected}, clusterCfg.Cluster.Nodes[0].Volumes)
+		})
+	}
 }
