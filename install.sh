@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+# Environment variables:
+#   TAG              - Specify the k3d release tag to install (e.g. TAG=v5.0.0).
+#                      If unset, the latest release is installed.
+#   K3D_INSTALL_DIR  - Installation directory (default: /usr/local/bin)
+#   USE_SUDO         - Whether to use sudo for installation (default: true)
+
 APP_NAME="k3d"
 REPO_URL="https://github.com/k3d-io/k3d"
 
@@ -213,6 +219,10 @@ help () {
   echo "Accepted cli arguments are:"
   echo -e "\t[--help|-h ] ->> prints this help"
   echo -e "\t[--no-sudo]  ->> install without sudo"
+  echo "Environment variables:"
+  echo -e "\tTAG              ->> specify the k3d release tag to install (e.g. TAG=v5.0.0)"
+  echo -e "\tK3D_INSTALL_DIR  ->> installation directory (default: /usr/local/bin)"
+  echo -e "\tUSE_SUDO         ->> whether to use sudo for installation (default: true)"
 }
 
 # cleanup temporary files
