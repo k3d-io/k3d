@@ -422,20 +422,25 @@ func executeInNode(ctx context.Context, node *k3d.Node, cmd []string, stdin io.R
 		}()
 	}
 
-	// An attach is acknowledged before Docker necessarily starts the exec.
-	// Both an unstarted exec and a successful one inspect as not running
-	// with exit code zero. Output (or EOF for silent commands) means the
-	// process has actually run. Peek preserves the bytes for the log reader.
+	// Read the output until EOF before inspecting the exec, like `docker exec` does.
+	// Nothing else reads it while the process runs, so a process that fills the
+	// buffers in between would block on its next write and never exit.
+	// It also means that the process has actually run: an attach is acknowledged
+	// before Docker necessarily starts the exec, and both an unstarted exec and a
+	// successful one inspect as not running with exit code zero.
+	var output bytes.Buffer
 	stop := context.AfterFunc(ctx, execConnection.Close)
-	_, peekErr := execConnection.Reader.Peek(1)
+	_, readErr := output.ReadFrom(execConnection.Reader)
 	stop()
-	if peekErr != nil && !errors.Is(peekErr, io.EOF) {
+	if readErr != nil {
 		execConnection.Close()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("waiting for exec process in node '%s': %w", node.Name, peekErr)
+		return nil, fmt.Errorf("failed to read output of exec process in node '%s': %w", node.Name, readErr)
 	}
+	// Callers read the output from the connection.
+	execConnection.Reader = bufio.NewReader(&output)
 
 	for {
 		// get info about exec process inside container
