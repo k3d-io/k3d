@@ -411,12 +411,36 @@ func executeInNode(ctx context.Context, node *k3d.Node, cmd []string, stdin io.R
 			if err != nil {
 				l.Log().Errorf("Failed to copy read stream. %v", err)
 			}
+			// Signal EOF to commands which wait for the whole input stream.
+			if err := execConnection.CloseWrite(); err != nil {
+				l.Log().Errorf("Failed to close exec stdin. %v", err)
+			}
 			err = stdin.Close()
 			if err != nil {
 				l.Log().Errorf("Failed to close stdin stream. %v", err)
 			}
 		}()
 	}
+
+	// Read the output until EOF before inspecting the exec, like `docker exec` does.
+	// Nothing else reads it while the process runs, so a process that fills the
+	// buffers in between would block on its next write and never exit.
+	// It also means that the process has actually run: an attach is acknowledged
+	// before Docker necessarily starts the exec, and both an unstarted exec and a
+	// successful one inspect as not running with exit code zero.
+	var output bytes.Buffer
+	stop := context.AfterFunc(ctx, execConnection.Close)
+	_, readErr := output.ReadFrom(execConnection.Reader)
+	stop()
+	if readErr != nil {
+		execConnection.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("failed to read output of exec process in node '%s': %w", node.Name, readErr)
+	}
+	// Callers read the output from the connection.
+	execConnection.Reader = bufio.NewReader(&output)
 
 	for {
 		// get info about exec process inside container
