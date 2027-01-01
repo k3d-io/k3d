@@ -1,4 +1,4 @@
-FROM golang:1.26.3-alpine3.22 AS builder
+FROM golang:1.26.12-alpine3.24 AS builder
 ARG GIT_TAG
 WORKDIR /app
 COPY . .
